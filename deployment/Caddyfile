@@ -1,0 +1,4 @@
+api.zeusradar.com.br, app.zeusradar.com.br {
+  encode gzip
+  reverse_proxy web:8765
+}

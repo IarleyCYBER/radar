@@ -1,0 +1,35 @@
+name: Testes
+on: [push, pull_request]
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -r backend/requirements.txt pytest
+      - run: python -m pytest tests/backend -q
+      - name: Migrações no PostgreSQL
+        env: { PGPASSWORD: postgres }
+        run: for f in database/migrations/*.sql; do psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f "$f"; done
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pip install -r backend/requirements.txt
+      - run: cd frontend && npm install && npm run typecheck && node build.mjs
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: |
+          ADRADAR_DB_PATH=/tmp/e2e.db ADRADAR_ADMIN_EMAILS=admin@adradar.test python backend/run.py &
+          sleep 4
+          node tests/e2e/smoke.mjs

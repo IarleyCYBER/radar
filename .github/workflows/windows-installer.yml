@@ -1,0 +1,54 @@
+# Gera e TESTA o instalador Windows (.exe NSIS) em runner Windows.
+# Segredos OPCIONAIS: ADRADAR_API_URL (padrão: servidor local http://127.0.0.1:8765), TAURI_SIGNING_PRIVATE_KEY(_PASSWORD) para atualizações assinadas
+name: Instalador Windows
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Frontend (aponta para a API de produção)
+        working-directory: frontend
+        shell: bash
+        run: |
+          npm install
+          npm run typecheck || echo "AVISO: checagem de tipos com avisos (não bloqueia o build)"
+          API="${{ secrets.ADRADAR_API_URL }}"
+          node build.mjs --out ../build/frontend-desktop --api "${API:-http://127.0.0.1:8765}"
+      - name: Ícones
+        working-directory: app
+        run: |
+          npm install --no-save sharp
+          node make_icons.mjs
+      - name: Compilar app e instalador
+        working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          npm install
+          npx tauri build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zeus-radar-windows
+          path: |
+            app/src-tauri/target/release/bundle/nsis/*.exe
+            app/src-tauri/target/release/bundle/nsis/*.sig
+
+  test-install:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: zeus-radar-windows, path: dist }
+      - name: Instalar, abrir, verificar atalho e desinstalar
+        shell: pwsh
+        run: ./deployment/test-windows-install.ps1 -InstallerDir dist
