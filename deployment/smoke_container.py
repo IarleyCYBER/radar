@@ -57,9 +57,9 @@ def req(method, path, body=None, signed=True, ip="200.10.10.10", token=None):
     data = json.dumps(body).encode() if body is not None else None
     try:
         with urllib.request.urlopen(urllib.request.Request(BASE + path, data=data, headers=headers, method=method), timeout=15) as r:
-            return r.status, dict(r.headers), r.read()
+            return r.status, {k.lower(): v for k, v in r.headers.items()}, r.read()
     except urllib.error.HTTPError as e:
-        return e.code, dict(e.headers), e.read()
+        return e.code, {k.lower(): v for k, v in e.headers.items()}, e.read()
 
 
 def check(cond, msg):
@@ -96,9 +96,9 @@ def main():
     check(s == 403, "acesso direto à interface sem assinatura é bloqueado (403)")
 
     s, hd, _ = req("GET", "/api/config")
-    check(s == 200 and hd.get("Cache-Control") == "no-store", "API pelo proxy assinado responde e nunca fica em cache")
+    check(s == 200 and hd.get("cache-control") == "no-store", "API pelo proxy assinado responde e nunca fica em cache")
     s, hd, body = req("GET", "/")
-    check(s == 200 and b"<html" in body.lower() and "script-src 'self' blob:" in (hd.get("Content-Security-Policy") or ""),
+    check(s == 200 and b"<html" in body.lower() and "script-src 'self' blob:" in (hd.get("content-security-policy") or ""),
           "interface servida com CSP")
 
     cred = {"email": "cliente@zeus.test", "password": "senhaForte123"}
@@ -108,9 +108,9 @@ def main():
     s, _, b = req("GET", "/api/me", token=tok)
     check(s == 200 and jget(b).get("user", jget(b)).get("email", cred["email"]) == cred["email"], "sessão do cliente válida")
 
-    top = sh("docker", "top", NAME, "-eo", "uid,args")
+    top = sh("docker", "top", NAME, "-eo", "pid,uid,args")  # docker top exige a coluna pid
     procs = [ln for ln in top.splitlines() if "run.py" in ln]
-    check(procs and all(ln.split()[0] == "10001" for ln in procs), "serviço roda sem root (uid 10001)")
+    check(bool(procs) and all(ln.split()[1] == "10001" for ln in procs), f"serviço roda sem root (uid 10001): {procs}")
     owner = sh("docker", "exec", "-u", "10001", NAME, "stat", "-c", "%u", "/data/adradar.db")
     check(owner == "10001", "banco no volume pertence ao usuário do serviço")
 
