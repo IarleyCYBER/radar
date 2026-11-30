@@ -1,10 +1,12 @@
 """Conector da Biblioteca de Anúncios da Meta — API oficial Graph `/ads_archive`.
 
 Limitações reais (exibidas ao usuário):
-- Anúncios comerciais só são retornados para países da UE (transparência DSA). Fora da UE, a API retorna
-  apenas anúncios sobre temas sociais, eleições ou política. Não há acesso programático a todos os anúncios
-  comerciais do Brasil ou dos EUA por esta API.
-- Requer token de acesso de um app com acesso à Ad Library API (verificação de identidade na Meta).
+- Anúncios comerciais só são retornados quando foram veiculados na UE ou no Reino Unido (transparência DSA/OSA).
+  Fora disso, a API retorna apenas anúncios sobre temas sociais, eleições ou política. Não há acesso programático
+  aos anúncios comerciais veiculados só no Brasil ou nos EUA por esta API (o site público da Biblioteca mostra,
+  a API não).
+- Requer token de usuário que confirmou a identidade na Meta (facebook.com/ID). Sem META_AD_LIBRARY_TOKEN, usa o
+  token do login Meta do proprietário (conectado em "Minhas campanhas"), renovado a cada nova conexão.
 - Não há métricas de vendas, gasto ou lucro de anúncios comerciais; métricas de alcance só existem para a UE.
 """
 from __future__ import annotations
@@ -20,6 +22,8 @@ import requests
 from ..config import get_settings
 
 EU_COUNTRIES = {"AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE"}
+# Países cujos anúncios comerciais a API devolve (UE + Reino Unido, este para anúncios veiculados desde 01/07/2025)
+COMMERCIAL_COUNTRIES = EU_COUNTRIES | {"GB"}
 
 FIELDS = ",".join([
     "id", "ad_creation_time", "ad_delivery_start_time", "ad_delivery_stop_time", "ad_creative_bodies", "ad_creative_link_titles",
@@ -45,18 +49,55 @@ class Query:
 
 
 def coverage_note(countries: list[str]) -> str | None:
-    outside = [c for c in countries if c not in EU_COUNTRIES]
+    outside = [c for c in countries if c not in COMMERCIAL_COUNTRIES]
     if not outside:
         return None
     return (f"Para {', '.join(outside)}, a API oficial da Meta retorna apenas anúncios sobre temas sociais, eleições ou política. "
-            "Anúncios comerciais desses países não estão disponíveis por esta fonte.")
+            "Anúncios comerciais desses países só aparecem se também foram veiculados na União Europeia ou no Reino Unido "
+            "(ex.: inclua PT para ofertas brasileiras que também anunciam em Portugal).")
+
+
+def resolve_token() -> tuple[str | None, str]:
+    """Token para a Ad Library: variável do servidor ou, na falta dela, o login Meta de um proprietário (não expirado)."""
+    s = get_settings()
+    if s.meta_ad_library_token:
+        return s.meta_ad_library_token, "servidor"
+    if not s.owner_emails:
+        return None, "nenhum"
+    import json
+    from datetime import datetime, timezone
+    from .. import db
+    from ..security import decrypt
+    now = datetime.now(timezone.utc)
+    rows = db.rows("SELECT c.encrypted_blob, c.expires_at, u.email FROM connector_credentials c JOIN users u ON u.org_id = c.org_id "
+                   "WHERE c.source_code = 'meta_marketing' ORDER BY c.updated_at DESC")
+    for r in rows:
+        if (r["email"] or "").lower() not in s.owner_emails:
+            continue
+        if r["expires_at"] and db.parse_dt(r["expires_at"]) <= now:
+            continue
+        token = json.loads(decrypt(r["encrypted_blob"]) or "{}").get("access_token")
+        if token:
+            return token, "login do proprietário"
+    return None, "nenhum"
+
+
+def _friendly(e: dict) -> str:
+    code, sub, msg = e.get("code"), e.get("error_subcode"), e.get("message", "Erro na Ad Library API")
+    if code == 190:
+        return f"Token da Meta expirado ou revogado: reconecte a Meta em Minhas campanhas. (Meta: {msg})"
+    if code in (10, 200) or sub in (2332002, 2332004) or "identity" in msg.lower() or "ads_archive" in msg.lower():
+        return ("A Meta recusou o acesso à Ad Library API. Confirme sua identidade em facebook.com/ID e aceite os termos "
+                f"em facebook.com/ads/library/api; depois tente de novo. (Meta: {msg})")
+    return msg
 
 
 def fetch(q: Query, token: str | None = None, session: requests.Session | None = None) -> Iterator[dict]:
     s = get_settings()
-    token = token or s.meta_ad_library_token
+    token = token or resolve_token()[0]
     if not token:
-        raise AdLibraryError("Token da Ad Library API não configurado (META_AD_LIBRARY_TOKEN).")
+        raise AdLibraryError("Sem token da Ad Library: conecte a Meta com o e-mail do proprietário em Minhas campanhas "
+                             "ou defina META_AD_LIBRARY_TOKEN no servidor.")
     http = session or requests.Session()
     url = f"https://graph.facebook.com/{s.meta_graph_version}/ads_archive"
     params = {
@@ -72,7 +113,7 @@ def fetch(q: Query, token: str | None = None, session: requests.Session | None =
         if "error" in body:
             e = body["error"]
             code = e.get("code")
-            raise AdLibraryError(e.get("message", "Erro na Ad Library API"), code, retryable=code in (4, 17, 32, 613, 80004) or r.status_code >= 500)
+            raise AdLibraryError(_friendly(e), code, retryable=code in (4, 17, 32, 613, 80004) or r.status_code >= 500)
         for item in body.get("data", []):
             yield item
             got += 1

@@ -46,7 +46,10 @@ class Settings:
     meta_app_id: str | None = field(default_factory=lambda: _env("META_APP_ID"))
     meta_app_secret: str | None = field(default_factory=lambda: _env("META_APP_SECRET"))
     meta_ad_library_token: str | None = field(default_factory=lambda: _env("META_AD_LIBRARY_TOKEN"))
-    meta_graph_version: str = field(default_factory=lambda: _env("META_GRAPH_VERSION", "v21.0"))
+    # v26.0 (jul/2026) é a versão atual; a v21.0 é removida pela Meta em 21/01/2027
+    meta_graph_version: str = field(default_factory=lambda: _env("META_GRAPH_VERSION", "v26.0"))
+    # Apps do tipo Empresa usam o Login do Facebook para Empresas: o diálogo recebe config_id em vez de scope
+    meta_login_config_id: str | None = field(default_factory=lambda: _env("META_LOGIN_CONFIG_ID"))
     # IA (opcional). Sem chave, o sistema usa o interpretador por regras.
     anthropic_api_key: str | None = field(default_factory=lambda: _env("ANTHROPIC_API_KEY"))
     # E-mail (recuperação de senha, aviso de fim do teste)

@@ -40,6 +40,14 @@ const ago = (iso?: string | null) => {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
   return s < 60 ? `há ${Math.max(1, Math.round(s))}s` : s < 3600 ? `há ${Math.round(s / 60)} min` : s < 86400 ? `há ${Math.round(s / 3600)} h` : `há ${Math.round(s / 86400)} d`;
 };
+// Próximo ciclo = última execução + intervalo configurado (o ZEUS MASTER distribui quando vence)
+const nextCycle = (a: any) => {
+  if (a.status === "paused") return "pausado";
+  if (a.status === "working") return "agora";
+  if (!a.last_finished_at || !a.interval_minutes) return "em breve";
+  const s = (new Date(a.last_finished_at).getTime() + a.interval_minutes * 60000 - Date.now()) / 1000;
+  return s <= 60 ? "em instantes" : s < 3600 ? `em ${Math.round(s / 60)} min` : `em ${Math.round(s / 3600)} h`;
+};
 const hhmmss = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR");
 const initials = (n: string) => n.split(/\s+/).map((w) => w[0]).join("").slice(0, 2);
 
@@ -92,7 +100,7 @@ function Workstation({ a, onOpen, deskRef }: { a: any; onOpen: () => void; deskR
           <p className="line-clamp-2 text-slate-400">{a.status_reason || a.last_error || a.last_result || "Ainda não executou."}</p>
         )}
       </div>
-      <p className="mt-1 text-[10px] text-slate-600">última: {ago(a.last_finished_at)} · {a.tasks_done} ok / {a.tasks_failed} falhas{a.avg_ms ? ` · ${(a.avg_ms / 1000).toFixed(1)}s méd.` : ""}</p>
+      <p className="mt-1 text-[10px] text-slate-600">última: {ago(a.last_finished_at)} · próxima: {nextCycle(a)} · {a.tasks_done} ok / {a.tasks_failed} falhas{a.avg_ms ? ` · ${(a.avg_ms / 1000).toFixed(1)}s méd.` : ""}</p>
     </button>
   );
 }
@@ -317,6 +325,7 @@ function CommandCenter() {
         </div>
       </header>
       {s.runtime.note && <p className="mb-3 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">{s.runtime.note}</p>}
+      {s.runtime.info && <p className="mb-3 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100">{s.runtime.info}</p>}
       {err && <p className="mb-3 rounded-lg border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-100">Conexão instável: {err}</p>}
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
         {[["Ativos", i.active, "#22d3ee"], ["Aguardando", i.waiting, "#a78bfa"], ["Pausados", i.paused, "#94a3b8"], ["Em execução", i.tasks_running, "#22d3ee"], ["Na fila", i.tasks_queued, "#64748b"],

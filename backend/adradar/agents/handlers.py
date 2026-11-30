@@ -71,7 +71,7 @@ def radar_global(ctx: TaskCtx) -> dict:
             if r.get("new"):
                 ctx.event("data_found", f"{r['new']} anúncio(s) novo(s) em '{m['name']}'", {"monitor": m["id"], **{k: r.get(k) for k in ("found", "new", "changed")}})
     if pending and pending == len(due):
-        ctx.waiting("Credencial pendente: Meta Ad Library sem token (META_AD_LIBRARY_TOKEN). Coletas registradas como pendentes.")
+        ctx.waiting("Credencial pendente: Ad Library sem token (conecte a Meta com o e-mail do proprietário). Coletas registradas como pendentes.")
     if new_items:
         ctx.handoff("trend_detector", "periodic", "Recalcular tendências", f"{new_items} anúncio(s) novo(s) coletado(s)", {"new_items": new_items}, dedupe_key="trend_detector:periodic")
         ctx.handoff("creative_analyst", "periodic", "Analisar criativos novos", "Novos criativos para agrupar", {"new_items": new_items}, dedupe_key="creative_analyst:periodic")
@@ -84,8 +84,9 @@ def meta_intelligence(ctx: TaskCtx) -> dict:
     from ..services import monitoring
     s = get_settings()
     ctx.step("Verificando credenciais Meta", 0.1)
-    if not s.meta_ad_library_token and not meta_marketing.configured():
-        ctx.waiting("Credenciais pendentes: sem META_AD_LIBRARY_TOKEN e sem META_APP_ID/META_APP_SECRET no servidor.")
+    from ..integrations import meta_ad_library
+    if not meta_ad_library.resolve_token()[0] and not meta_marketing.configured():
+        ctx.waiting("Credenciais pendentes: configure META_APP_ID/META_APP_SECRET no servidor e conecte a Meta com o e-mail do proprietário.")
         return {"summary": "Aguardando credenciais da Meta.", "synced": 0}
     synced = []
     if meta_marketing.configured():

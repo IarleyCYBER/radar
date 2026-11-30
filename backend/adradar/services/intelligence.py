@@ -97,7 +97,7 @@ def trend_score(ads: list[dict], now: datetime | None = None, window_days: int =
 
 
 def data_confidence(ads: list[dict], requested_countries: list[str] | None = None, now: datetime | None = None) -> dict:
-    from ..integrations.meta_ad_library import EU_COUNTRIES
+    from ..integrations.meta_ad_library import COMMERCIAL_COUNTRIES
     now = now or datetime.now(timezone.utc)
     n = len(ads)
     if n == 0:
@@ -120,7 +120,7 @@ def data_confidence(ads: list[dict], requested_countries: list[str] | None = Non
     if req:
         covered = 0
         for c in req:
-            ok = any(SOURCE_COUNTRY_COVERAGE.get(s) != "EU" or c in EU_COUNTRIES for s in sources_used)
+            ok = any(SOURCE_COUNTRY_COVERAGE.get(s) != "EU" or c in COMMERCIAL_COUNTRIES for s in sources_used)
             covered += ok
         geo = covered / len(req)
         geo_raw = f"{covered} de {len(req)} países com cobertura comercial nas fontes usadas"
