@@ -70,10 +70,25 @@ def state(ctx: Ctx):
             "avg_task_ms": round(durations["avg"]) if durations and durations["avg"] else None,
             "ai_cost": None, "ai_cost_note": "Nenhum agente consome IA paga nesta configuração; custo de tokens não aplicável.",
         },
-        "runtime": {"cloud_worker_alive": "cloud-worker" in alive_kinds, "local_worker_alive": "agents" in alive_kinds,
-                    "note": None if "cloud-worker" in alive_kinds else
-                    "Agentes rodando apenas dentro do servidor local (ou parados). Eles param quando o servidor desliga. Para operar 24 h, implante o worker na nuvem (docs/AGENTES.md)."},
+        "runtime": _runtime_info(alive_kinds),
     }
+
+
+def _runtime_info(alive_kinds: set) -> dict:
+    """Situação real de execução: servidor de produção 24 h, PC local ou nenhum worker ativo."""
+    from ..config import get_settings
+    prod = get_settings().is_production
+    info = {"cloud_worker_alive": "cloud-worker" in alive_kinds, "local_worker_alive": "agents" in alive_kinds,
+            "production": prod, "note": None, "info": None}
+    if not alive_kinds:
+        info["note"] = "Nenhum worker de agentes ativo agora: as tarefas ficam na fila até um worker voltar (o RECOVERY AGENT reenfileira o que estava em andamento)."
+    elif prod:
+        info["info"] = ("Agentes rodando 24 h no servidor de produção, independentes do seu computador. Cada agente trabalha em ciclos: "
+                        "acorda no intervalo configurado, executa a rotina e volta a aguardar o próximo ciclo.")
+    elif "cloud-worker" not in alive_kinds:
+        info["note"] = ("Agentes rodando apenas dentro do servidor local. Eles param quando o servidor desliga. "
+                        "Para operar 24 h, use o servidor na nuvem (docs/IMPLANTACAO.md).")
+    return info
 
 
 @api("/api/owner/zeus/agents/{code}", auth="owner")

@@ -53,8 +53,8 @@ def run_monitor(m: dict, fetcher=None) -> dict:
         if src != "meta_ad_library":
             db.update("collection_runs", {"id": run_id}, {"status": "skipped", "error": "Fonte sem coleta automática disponível.", "finished_at": db.now_iso()})
             continue
-        if not (get_settings().meta_ad_library_token or fetcher):
-            db.update("collection_runs", {"id": run_id}, {"status": "pending_credentials", "error": "META_AD_LIBRARY_TOKEN não configurado no servidor.", "finished_at": db.now_iso()})
+        if not (fetcher or mal.resolve_token()[0]):
+            db.update("collection_runs", {"id": run_id}, {"status": "pending_credentials", "error": "Sem token da Ad Library: conecte a Meta com o e-mail do proprietário ou defina META_AD_LIBRARY_TOKEN.", "finished_at": db.now_iso()})
             results.append({"source": src, "status": "pending_credentials"})
             continue
         try:

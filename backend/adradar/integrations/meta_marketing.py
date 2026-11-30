@@ -35,7 +35,11 @@ def graph(path: str) -> str:
 
 def oauth_url(state: str) -> str:
     s = get_settings()
-    q = {"client_id": s.meta_app_id, "redirect_uri": f"{s.public_base_url}/api/connect/meta/callback", "state": state, "scope": SCOPES, "response_type": "code"}
+    q = {"client_id": s.meta_app_id, "redirect_uri": f"{s.public_base_url}/api/connect/meta/callback", "state": state, "response_type": "code"}
+    if s.meta_login_config_id:  # Login do Facebook para Empresas: as permissões vêm da configuração criada no app
+        q["config_id"] = s.meta_login_config_id
+    else:
+        q["scope"] = SCOPES
     return f"https://www.facebook.com/{s.meta_graph_version}/dialog/oauth?{urlencode(q)}"
 
 
