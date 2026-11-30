@@ -13,10 +13,15 @@ COPY backend/requirements.txt backend/requirements.txt
 RUN pip install --no-cache-dir -r backend/requirements.txt
 COPY backend/ backend/
 COPY database/ database/
+COPY deployment/entrypoint.py deployment/entrypoint.py
 COPY --from=web /out/frontend build/frontend
 RUN useradd -r -u 10001 adradar && mkdir -p /data && chown adradar /data
-USER adradar
-VOLUME ["/data"]
+# Sem "USER": o entrypoint ajusta o dono de /data (disco persistente montado como root em
+# Railway/Render) e troca para o usuário adradar (uid 10001) antes de iniciar o serviço.
+# Sem instrução de volume aqui: o Railway a recusa; o disco é anexado pela plataforma ou
+# pelo docker-compose.yml.
 EXPOSE 8765
-HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8765/api/health')"
-CMD ["python", "backend/run.py", "--host", "0.0.0.0", "--port", "8765"]
+HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import os,urllib.request;urllib.request.urlopen('http://127.0.0.1:%s/api/health' % (os.environ.get('PORT') or '8765'))"
+ENTRYPOINT ["python", "/app/deployment/entrypoint.py"]
+# porta: variável PORT (definida pela hospedagem) ou 8765
+CMD ["python", "backend/run.py", "--host", "0.0.0.0"]

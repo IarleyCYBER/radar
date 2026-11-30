@@ -61,6 +61,10 @@ ROUTES: list[Route] = []
 def client_ip(request: Request) -> str | None:
     """X-Forwarded-For só é considerado atrás de proxy confiável (ZEUS_TRUST_PROXY=1); senão, seria falsificável."""
     from .config import get_settings
+    from .edge import edge_client_ip
+    ip = edge_client_ip(request.scope)  # atrás da Netlify, com assinatura válida
+    if ip:
+        return ip
     if get_settings().trust_proxy:
         fwd = request.headers.get("x-forwarded-for")
         if fwd:

@@ -1,0 +1,50 @@
+# ZEUS RADAR INTELIGENTE na Netlify
+# - Site: interface estática compilada de frontend/ (a central privada do proprietário NÃO é publicada aqui;
+#   ela é servida pelo motor apenas para o proprietário autenticado).
+# - Motor (API, banco, agentes 24/7, webhooks): roda no Railway. A Netlify repassa /api, /t.js e /t/*
+#   com assinatura (cabeçalho x-nf-sign). O motor recusa qualquer acesso que não venha por aqui.
+# - Variável obrigatória no site da Netlify (escopo Runtime): ZEUS_PROXY_SECRET, com o MESMO valor
+#   configurado no motor.
+
+[build]
+  command = "cd frontend && npm install && npm run typecheck && node build.mjs --out ../build/netlify"
+  publish = "build/netlify"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://zeus-radar-production.up.railway.app/api/:splat"
+  status = 200
+  force = true
+  signed = "ZEUS_PROXY_SECRET"
+
+[[redirects]]
+  from = "/t.js"
+  to = "https://zeus-radar-production.up.railway.app/t.js"
+  status = 200
+  force = true
+  signed = "ZEUS_PROXY_SECRET"
+
+[[redirects]]
+  from = "/t/*"
+  to = "https://zeus-radar-production.up.railway.app/t/:splat"
+  status = 200
+  force = true
+  signed = "ZEUS_PROXY_SECRET"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
