@@ -15,21 +15,21 @@
 
 [[redirects]]
   from = "/api/*"
-  to = "https://zeus-radar-production.up.railway.app/api/:splat"
+  to = "https://motor-production-e54e8baa.up.railway.app/api/:splat"
   status = 200
   force = true
   signed = "ZEUS_PROXY_SECRET"
 
 [[redirects]]
   from = "/t.js"
-  to = "https://zeus-radar-production.up.railway.app/t.js"
+  to = "https://motor-production-e54e8baa.up.railway.app/t.js"
   status = 200
   force = true
   signed = "ZEUS_PROXY_SECRET"
 
 [[redirects]]
   from = "/t/*"
-  to = "https://zeus-radar-production.up.railway.app/t/:splat"
+  to = "https://motor-production-e54e8baa.up.railway.app/t/:splat"
   status = 200
   force = true
   signed = "ZEUS_PROXY_SECRET"
