@@ -15,6 +15,8 @@ COPY backend/ backend/
 COPY database/ database/
 COPY deployment/entrypoint.py deployment/entrypoint.py
 COPY --from=web /out/frontend build/frontend
+# central privada do proprietário: fora da pasta pública, entregue só pelo backend ao dono autenticado
+COPY --from=web /out/private build/private
 RUN useradd -r -u 10001 adradar && mkdir -p /data && chown adradar /data
 # Sem "USER": o entrypoint ajusta o dono de /data (disco persistente montado como root em
 # Railway/Render) e troca para o usuário adradar (uid 10001) antes de iniciar o serviço.
