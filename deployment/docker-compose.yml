@@ -1,0 +1,40 @@
+# ZEUS RADAR INTELIGENTE — produção em nuvem (servidor único ou VM).
+# web: API + interface | worker: agentes 24/7 (independe do PC do proprietário e do app desktop)
+# backup: cópia diária com verificação de integridade | caddy: HTTPS automático
+services:
+  web:
+    build: { context: .., dockerfile: deployment/Dockerfile }
+    env_file: .env
+    environment:
+      ZEUS_AGENTS_IN_PROCESS: "0"     # os agentes rodam no serviço "worker"
+    volumes: ["zeus-data:/data"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8765/api/health')"]
+      interval: 30s
+  worker:
+    build: { context: .., dockerfile: deployment/Dockerfile }
+    env_file: .env
+    command: ["python", "backend/worker.py", "--concurrency", "4"]
+    volumes: ["zeus-data:/data"]
+    restart: unless-stopped          # reinício automático se o processo cair (o RECOVERY AGENT reenfileira tarefas)
+    depends_on: [web]
+  caddy:
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy-data:/data"]
+    depends_on: [web]
+    restart: unless-stopped
+  backup:
+    image: python:3.13-slim
+    volumes: ["zeus-data:/data", "./backups:/backups", "./backup.py:/backup.py:ro"]
+    entrypoint: ["sh", "-c", "while true; do python /backup.py /data/adradar.db /backups 30; sleep 86400; done"]
+    restart: unless-stopped
+  # Opcional (adaptador ainda não validado — ver docs/TECNICO.md §6):
+  # postgres:
+  #   image: postgres:16
+  #   environment: { POSTGRES_DB: zeus, POSTGRES_USER: zeus, POSTGRES_PASSWORD: ${PG_PASSWORD} }
+  #   volumes: ["pg-data:/var/lib/postgresql/data"]
+volumes:
+  zeus-data:
+  caddy-data:

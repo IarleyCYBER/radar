@@ -1,0 +1,13 @@
+{
+  "name": "zeus-radar-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build:frontend": "node ../frontend/build.mjs --out ../build/frontend-desktop --api %ADRADAR_API_URL%",
+    "tauri": "tauri",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

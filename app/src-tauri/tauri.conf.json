@@ -1,0 +1,62 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ZEUS RADAR INTELIGENTE",
+  "mainBinaryName": "zeus-radar",
+  "version": "1.0.0",
+  "identifier": "br.com.zeusradar.desktop",
+  "build": {
+    "frontendDist": "../../build/frontend-desktop"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:8765 https://api.zeusradar.com.br; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' blob:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "publisher": "ZEUS RADAR",
+    "copyright": "© 2026 ZEUS RADAR",
+    "category": "Business",
+    "shortDescription": "Inteligência de tráfego pago",
+    "longDescription": "ZEUS RADAR INTELIGENTE: inteligência de mercado (anúncios e tendências) e de performance (campanhas, vendas e lucro) com dados verificáveis.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "createUpdaterArtifacts": false,
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "PortugueseBR"
+        ],
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "./installer-hooks.nsh"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "SUBSTITUA_PELA_CHAVE_PUBLICA_GERADA_COM__tauri_signer_generate",
+      "endpoints": [
+        "https://releases.zeusradar.com.br/desktop/{{target}}/{{arch}}/{{current_version}}"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

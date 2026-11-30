@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noImplicitAny": false, "strict": false, "strictNullChecks": true, "allowSyntheticDefaultImports": true, "esModuleInterop": true },
+  "include": ["src", "types/offline-shim.d.ts"]
+}
