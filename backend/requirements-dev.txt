@@ -1,0 +1,4 @@
+# Dependências para rodar os testes (além de requirements.txt)
+-r requirements.txt
+pytest>=8
+httpx2  # exigido pelo starlette.testclient
