@@ -3,7 +3,7 @@
 import fs from "fs";
 import path from "path";
 import { createRequire } from "module";
-import { fileURLToPath } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > -1 ? process.argv[i + 1] : d; };
@@ -13,9 +13,11 @@ const extra = process.env.NODE_PATH ? process.env.NODE_PATH.split(path.delimiter
 const require = createRequire(path.join(__dirname, "package.json"));
 const resolveFrom = (m) => { for (const p of [path.join(__dirname, "node_modules"), ...extra]) { const f = path.join(p, m); if (fs.existsSync(f)) return f; } return require.resolve(m + "/package.json").replace(/package\.json$/, ""); };
 
-const esbuild = await import(path.join(resolveFrom("esbuild"), "lib", "main.js")).then((m) => m.default || m);
+// No Windows, import() exige URL file:// (caminho "D:\\..." falha).
+const importPath = (p) => import(pathToFileURL(p).href);
+const esbuild = await importPath(path.join(resolveFrom("esbuild"), "lib", "main.js")).then((m) => m.default || m);
 const twBase = resolveFrom("tailwindcss");
-const { compile } = await import(path.join(twBase, "dist", "lib.mjs"));
+const { compile } = await importPath(path.join(twBase, "dist", "lib.mjs"));
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
