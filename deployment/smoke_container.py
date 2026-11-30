@@ -108,6 +108,19 @@ def main():
     s, _, b = req("GET", "/api/me", token=tok)
     check(s == 200 and jget(b).get("user", jget(b)).get("email", cred["email"]) == cred["email"], "sessão do cliente válida")
 
+    s, _, b = req("GET", "/api/owner/console/app.js", token=tok)
+    check(s == 404, "cliente comum não enxerga a central privada (404)")
+    s, _, b = req("POST", "/api/auth/signup", {"name": "Dono", "email": "dono@zeus.test", "password": "senhaForte123",
+                                               "accept_terms": True, "accept_privacy": True}, ip="200.10.10.11")
+    otok = jget(b).get("token")
+    s, hd, b = req("GET", "/api/owner/console/app.js", token=otok)
+    check(s == 200 and b"mount" in b and "javascript" in (hd.get("content-type") or ""),
+          f"proprietário recebe a central privada (status {s})")
+    s, _, b = req("GET", "/api/owner/zeus/state", token=otok)
+    check(s == 200 and len(jget(b).get("agents", [])) == 18, "central lista os 18 agentes")
+    s, _, body = req("GET", "/app.js")
+    check(s == 200 and b"zeus_master" not in body and b"auto_fixer" not in body, "pacote público não contém a central dos agentes")
+
     top = sh("docker", "top", NAME, "-eo", "pid,uid,args")  # docker top exige a coluna pid
     procs = [ln for ln in top.splitlines() if "run.py" in ln]
     check(bool(procs) and all(ln.split()[1] == "10001" for ln in procs), f"serviço roda sem root (uid 10001): {procs}")
