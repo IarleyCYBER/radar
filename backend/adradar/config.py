@@ -59,6 +59,9 @@ class Settings:
     # Proprietário: único com acesso à central privada de agentes (ZEUS AI COMMAND CENTER).
     owner_emails: list[str] = field(default_factory=lambda: [e.strip().lower() for e in (_env("ADRADAR_OWNER_EMAILS", "") or "").split(",") if e.strip()])
     trust_proxy: bool = field(default_factory=lambda: _env("ADRADAR_TRUST_PROXY", "0") == "1")
+    # Netlify na frente (proxy assinado): mesmo valor da variável usada em `signed = ...` no netlify.toml
+    proxy_secret: str | None = field(default_factory=lambda: _env("ADRADAR_PROXY_SECRET"))
+    edge_ip_header: str = field(default_factory=lambda: (_env("ADRADAR_EDGE_IP_HEADER", "x-nf-client-connection-ip") or "").lower())
     rate_limit_factor: float = field(default_factory=lambda: float(_env("ADRADAR_RATE_LIMIT_FACTOR", "1")))
     agents_in_process: bool = field(default_factory=lambda: _env("ADRADAR_AGENTS_IN_PROCESS", "1") == "1")
     repo_dir: str = field(default_factory=lambda: _env("ADRADAR_REPO_DIR", str(ROOT)))

@@ -14,6 +14,7 @@ from starlette.staticfiles import StaticFiles
 
 from . import __version__, db
 from .config import get_settings
+from .edge import EdgeGuard
 from .http import ROUTES
 from .routes import account, admin, intel, owner, performance  # noqa: F401  (registram as rotas)
 
@@ -64,6 +65,10 @@ class SecurityHeaders:
         async def send_wrapper(message):
             if message["type"] == "http.response.start":
                 h = list(message.get("headers", []))
+                if path.startswith("/api/"):
+                    # respostas da API nunca podem ficar em cache de CDN/proxy (são por usuário)
+                    h = [(k, v) for k, v in h if k.lower() not in (b"cache-control", b"etag", b"last-modified")]
+                    h.append((b"cache-control", b"no-store"))
                 h += [(b"x-content-type-options", b"nosniff"), (b"referrer-policy", b"strict-origin-when-cross-origin"),
                       (b"x-frame-options", b"DENY"), (b"permissions-policy", b"camera=(), microphone=(), geolocation=()")]
                 if not path.startswith("/api/") and path != "/t.js":
@@ -104,7 +109,7 @@ def create_app() -> Starlette:
     s = get_settings()
     routes = [Route("/api/health", health), Route("/api/config", config_public), *ROUTES,
               Route("/", spa), Route("/{path:path}", spa)]
-    middleware = [Middleware(SecurityHeaders),
+    middleware = [Middleware(EdgeGuard), Middleware(SecurityHeaders),
                   Middleware(CORSMiddleware, allow_origins=[o for o in s.cors_origins if o], allow_methods=["*"], allow_headers=["*"], allow_credentials=False)]
     return Starlette(routes=routes, middleware=middleware, lifespan=lifespan)
 

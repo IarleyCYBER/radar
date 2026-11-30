@@ -33,3 +33,15 @@ jobs:
           ZEUS_DB_PATH=/tmp/e2e.db ZEUS_ADMIN_EMAILS=admin@adradar.test ZEUS_OWNER_EMAILS=dono@zeus.test python backend/run.py &
           sleep 4
           node tests/e2e/smoke.mjs
+  docker:
+    # Imagem de produção (a mesma usada na hospedagem): sobe em modo produção e verifica o essencial
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install "PyJWT>=2"
+      - name: Construir imagem
+        run: docker build -f deployment/Dockerfile -t zeus-radar:ci .
+      - name: Subir e verificar
+        run: python deployment/smoke_container.py zeus-radar:ci
