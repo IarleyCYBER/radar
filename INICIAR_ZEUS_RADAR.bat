@@ -4,7 +4,7 @@ title ZEUS RADAR INTELIGENTE
 cd /d "%~dp0"
 
 REM Coloque aqui o seu e-mail para ter acesso ao painel de Administração:
-set ADRADAR_ADMIN_EMAILS=seu-email@exemplo.com
+set ADRADAR_ADMIN_EMAILS=seu-iarleytopdostop@gmail.com
 
 set PY=python
 where python >/dev/null 2>/dev/null || set PY=py -3
